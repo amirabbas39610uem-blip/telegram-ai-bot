@@ -37,7 +37,15 @@
 ۲. حساب بساز
 ۳. بزن API Keys → Create API Key
 
-فقط یکی کافی است. اگر هر دو را بگذاری، Gemini اول استفاده می‌شود.
+جایگزین — Claude (آنثروپیک):
+۱. برو به https://platform.claude.com
+۲. حساب بساز و وارد شو
+۳. برو Settings → API Keys → Create key
+۴. کلید را کپی کن. با `sk-ant-` شروع می‌شود.
+
+هشدار: Claude مثل Gemini رایگان نیست. فقط برای کاربر جدید یک اعتبار تست کوچک می‌دهد، بعدش به‌ازای هر سوال پول می‌گیرد. مدل پیش‌فرض `claude-sonnet-5-5` است. اگر می‌خواهی ارزان‌تر باشد، در Railway بگذار `CLAUDE_MODEL=claude-haiku-5-5`.
+
+فقط یکی کافی است. اگر هر دو را بگذاری، Gemini اول استفاده می‌شود. برای اینکه حتماً از Claude استفاده شود، در Railway بگذار `AI_PROVIDER=claude` و `ANTHROPIC_API_KEY` را بگذار.
 
 ## مرحله ۲: توکن تلگرام
 
@@ -55,6 +63,7 @@
    - `TELEGRAM_BOT_TOKEN` = توکن تلگرام
    - `GEMINI_API_KEY` = کلید جمینای
    - یا `GROQ_API_KEY` = کلید گروک
+   - یا `ANTHROPIC_API_KEY` = کلید کلاد + `AI_PROVIDER=claude`
 ۵. Deploy می‌شود. Start Command خودش `python ai_bot.py` است (در railway.json).
 
 نکته هزینه: Railway اول Trial سی‌روزه با ۵ دلار می‌دهد، بعد پلن Free با ۱ دلار در ماه می‌ماند که برای ربات همیشه‌روشن کم است. برای همیشه‌روشن بودن، Hobby ماهی ۵ دلار است.

@@ -9,14 +9,15 @@
 
 چطور کار می‌کند:
 - پیام را از تلگرام می‌گیرد
-- به Gemini (گوگل) یا Groq می‌فرستد
+- به Gemini (گوگل) یا Groq یا Claude (آنثروپیک) می‌فرستد
 - جواب فارسی ساده برمی‌گرداند — عمیق، ولی ساده که بچه ۱۰ ساله بفهمد
 
 توکن‌ها فقط از متغیر محیطی خوانده می‌شوند، داخل کد ننویس:
   TELEGRAM_BOT_TOKEN  — از @BotFather (اجباری)
   GEMINI_API_KEY      — از Google AI Studio، رایگان (پیشنهاد اول)
   GROQ_API_KEY        — از console.groq.com، رایگان (جایگزین)
-  AI_PROVIDER         — gemini یا groq، اگر خالی باشد خودکار انتخاب می‌شود
+  ANTHROPIC_API_KEY   — از platform.claude.com، پولی (اعتبار تست کوچک برای کاربر جدید)
+  AI_PROVIDER         — gemini یا groq یا claude، اگر خالی باشد خودکار انتخاب می‌شود
 
 اجرا روی Railway:
   Start Command: python ai_bot.py
@@ -52,9 +53,11 @@ logger = logging.getLogger("restart-ai-bot")
 TELEGRAM_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
 GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "").strip()
 GROQ_API_KEY = os.environ.get("GROQ_API_KEY", "").strip()
+ANTHROPIC_API_KEY = os.environ.get("ANTHROPIC_API_KEY", "").strip()
 AI_PROVIDER = os.environ.get("AI_PROVIDER", "").strip().lower()
 GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-2.5-flash").strip()
 GROQ_MODEL = os.environ.get("GROQ_MODEL", "llama-3.3-70b-versatile").strip()
+CLAUDE_MODEL = os.environ.get("CLAUDE_MODEL", "claude-sonnet-5-5").strip()
 # فقط به سوال‌های صاحب ربات جواب بده.
 # OWNER_ID را در Railway بگذار: آیدی عددی تلگرام خودت.
 # آیدی را با /myid در چت ربات بگیر.
@@ -127,10 +130,47 @@ def ask_groq(question: str) -> str:
         raise RuntimeError(f"Groq جواب نامشخص داد: {data}")
 
 
+def ask_claude(question: str) -> str:
+    url = "https://api.anthropic.com/v1/messages"
+    headers = {
+        "x-api-key": ANTHROPIC_API_KEY,
+        "anthropic-version": "2023-06-01",
+        "Content-Type": "application/json",
+    }
+    payload = {
+        "model": CLAUDE_MODEL,
+        "max_tokens": 1000,
+        "system": SYSTEM_PROMPT,
+        "messages": [{"role": "user", "content": question}],
+    }
+    resp = requests.post(url, json=payload, headers=headers, timeout=60)
+    resp.raise_for_status()
+    data = resp.json()
+    try:
+        parts = [
+            block.get("text", "")
+            for block in data.get("content", [])
+            if isinstance(block, dict) and block.get("type") == "text"
+        ]
+        text = "".join(parts).strip()
+        if not text:
+            raise ValueError("no text block")
+        return text
+    except (KeyError, IndexError, TypeError, ValueError):
+        raise RuntimeError(f"Claude جواب نامشخص داد: {data}")
+
+
 def ask_ai(question: str) -> str:
     provider = AI_PROVIDER
     if not provider:
-        provider = "gemini" if GEMINI_API_KEY else "groq" if GROQ_API_KEY else ""
+        if GEMINI_API_KEY:
+            provider = "gemini"
+        elif GROQ_API_KEY:
+            provider = "groq"
+        elif ANTHROPIC_API_KEY:
+            provider = "claude"
+        else:
+            provider = ""
     if provider == "gemini":
         if not GEMINI_API_KEY:
             raise RuntimeError("GEMINI_API_KEY تنظیم نشده است.")
@@ -139,9 +179,13 @@ def ask_ai(question: str) -> str:
         if not GROQ_API_KEY:
             raise RuntimeError("GROQ_API_KEY تنظیم نشده است.")
         return ask_groq(question)
+    if provider in ("claude", "anthropic"):
+        if not ANTHROPIC_API_KEY:
+            raise RuntimeError("ANTHROPIC_API_KEY تنظیم نشده است.")
+        return ask_claude(question)
     raise RuntimeError(
         "هیچ کلید هوش مصنوعی تنظیم نشده است. "
-        "GEMINI_API_KEY یا GROQ_API_KEY را در Railway بگذار."
+        "GEMINI_API_KEY یا GROQ_API_KEY یا ANTHROPIC_API_KEY را در Railway بگذار."
     )
 
 
@@ -295,9 +339,9 @@ def main() -> int:
     if not TELEGRAM_TOKEN:
         print("خطا: TELEGRAM_BOT_TOKEN تنظیم نشده است.", file=sys.stderr)
         return 1
-    if not GEMINI_API_KEY and not GROQ_API_KEY:
+    if not GEMINI_API_KEY and not GROQ_API_KEY and not ANTHROPIC_API_KEY:
         print(
-            "هشدار: نه GEMINI_API_KEY و نه GROQ_API_KEY تنظیم نشده است. "
+            "هشدار: نه GEMINI_API_KEY و نه GROQ_API_KEY و نه ANTHROPIC_API_KEY تنظیم نشده است. "
             "ربات بالا می‌آید ولی جواب نمی‌دهد تا یکی را بگذاری.",
             file=sys.stderr,
         )
